@@ -19,6 +19,7 @@ import {
   playingSource,
   groupLeaderOf,
   coverPlayer,
+  transferTargets,
 } from "./music-assistant";
 
 function st(entity_id: string, state: string, attributes: Record<string, unknown> = {}, last_changed = ""): HassEntity {
@@ -297,5 +298,22 @@ describe("coverPlayer", () => {
     expect(
       coverPlayer(players, { "media_player.salon": st("media_player.salon", "paused", { media_title: "A" }) }, "salon"),
     ).toBeNull();
+  });
+});
+
+describe("transferTargets", () => {
+  it("propose les autres enceintes joignables, même dans la pièce de la source", () => {
+    const players = [
+      { entity_id: "media_player.tv", configEntryId: "ma", area_id: "salon" },
+      { entity_id: "media_player.pc", configEntryId: "ma", area_id: "salon" },
+      { entity_id: "media_player.pico", configEntryId: "ma", area_id: null },
+      { entity_id: "media_player.fantome", configEntryId: "ma", area_id: "cuisine" },
+    ];
+    const states = {
+      "media_player.tv": st("media_player.tv", "playing", { media_title: "x" }),
+      "media_player.pc": st("media_player.pc", "idle"),
+      "media_player.pico": st("media_player.pico", "unavailable"),
+    };
+    expect(transferTargets(players, states, "media_player.tv").map((p) => p.entity_id)).toEqual(["media_player.pc"]);
   });
 });

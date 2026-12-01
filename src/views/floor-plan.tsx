@@ -54,7 +54,7 @@ import { MeasureHistoryChart } from "../components/measure-history-chart";
 import { ThermostatPopover } from "../components/thermostat-popover";
 import { RoomMusic } from "../components/room-music";
 import { useMusicContext } from "../core/music-context";
-import { hasMedia, maTransfer, musicByRoom, type RoomMusic as RoomMusicInfo } from "../core/music-assistant";
+import { hasMedia, maTransfer, musicByRoom, transferTargets, type RoomMusic as RoomMusicInfo } from "../core/music-assistant";
 import {
   IconActivity,
   IconArrowRight,
@@ -67,6 +67,7 @@ import {
   IconLightOn,
   IconMinus,
   IconMusic,
+  IconSpeaker,
   IconMoon,
   IconPin,
   IconPlus,
@@ -497,7 +498,24 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
   /* ─── Musique : toucher la note = lecture/pause, la glisser sur une autre
      pièce = y transférer la file (transfer_queue). ─── */
   const houseRef = useRef<HTMLDivElement>(null);
-  const [musicDrag, setMusicDrag] = useState<{ from: string; x: number; y: number; over: string | null } | null>(null);
+  const [musicDrag, setMusicDrag] = useState<{
+    from: string;
+    source: string;
+    x: number;
+    y: number;
+    over: string | null;
+    overSpeaker: string | null;
+  } | null>(null);
+  /* Bandeau d'enceintes pendant le glisser : la seule façon d'atteindre une
+     autre enceinte de la même pièce (ou sans pièce sur le plan). */
+  const trayRef = useRef<HTMLDivElement>(null);
+  const speakerAt = (clientX: number, clientY: number): string | null => {
+    for (const el of Array.from(trayRef.current?.querySelectorAll<HTMLElement>("[data-music-drop]") ?? [])) {
+      const b = el.getBoundingClientRect();
+      if (clientX >= b.left && clientX <= b.right && clientY >= b.top && clientY <= b.bottom) return el.dataset.musicDrop ?? null;
+    }
+    return null;
+  };
   const musicPress = useRef<{ id: number; sx: number; sy: number; from: string; source: string; active: boolean } | null>(null);
 
   const [musicHint, setMusicHint] = useState<string | null>(null);
@@ -525,10 +543,11 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
     return { x, y, room: id, over: id && canReceive(id, from) ? id : null };
   };
 
-  const dropHint = (from: string, room: string | null): string | null => {
-    if (!layout.rooms.some((r) => canReceive(r.area.area_id, from))) {
-      return "Aucune autre pièce de cet étage n'a d'enceinte Music Assistant disponible";
-    }
+  const dropHint = (from: string, room: string | null, source: string): string | null => {
+    const speakers = musicCtx ? transferTargets(musicCtx.players, hass.states, source).length : 0;
+    const anyRoom = layout.rooms.some((r) => canReceive(r.area.area_id, from));
+    if (!anyRoom && speakers === 0) return "Aucune autre enceinte Music Assistant disponible";
+    if (!anyRoom) return "Déposez la musique sur une enceinte, en bas du plan";
     if (room && room !== from && !canReceive(room, from)) {
       return `Pas d'enceinte Music Assistant disponible dans ${rooms.get(room)?.area.name ?? "cette pièce"}`;
     }
@@ -552,8 +571,13 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
     if (!p.active && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) <= DRAG_THRESHOLD) return;
     p.active = true;
     const t = musicTarget(e.clientX, e.clientY, p.from);
-    setMusicDrag({ from: p.from, x: t.x, y: t.y, over: t.over });
-    setMusicHint(dropHint(p.from, t.room) ?? "Déposez la musique sur une pièce en violet");
+    const overSpeaker = speakerAt(e.clientX, e.clientY);
+    setMusicDrag({ from: p.from, source: p.source, x: t.x, y: t.y, over: overSpeaker ? null : t.over, overSpeaker });
+    setMusicHint(
+      overSpeaker
+        ? null
+        : dropHint(p.from, t.room, p.source) ?? "Déposez la musique sur une pièce en violet ou sur une enceinte",
+    );
     window.clearTimeout(hintTimer.current);
   };
   const onNoteUp = (e: JSX.TargetedPointerEvent<HTMLButtonElement>) => {
@@ -566,10 +590,21 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
       hass.callService("media_player", "media_play_pause", { entity_id: p.source });
       return;
     }
+    const speaker = speakerAt(e.clientX, e.clientY);
+    if (speaker) {
+      setMusicHint(null);
+      maTransfer(hass, p.source, speaker).catch((err) => console.warn("Nido: transfer_queue failed", err));
+      const area = musicCtx?.players.find((x) => x.entity_id === speaker)?.area_id;
+      if (area && rooms.has(area)) {
+        setSelected(area);
+        setPanelOpen(true);
+      }
+      return;
+    }
     const { over, room } = musicTarget(e.clientX, e.clientY, p.from);
     const target = over ? roomMusic.get(over)?.entityId : null;
     if (!over || !target || target === p.source) {
-      const hint = dropHint(p.from, room);
+      const hint = dropHint(p.from, room, p.source);
       if (hint) flashMusicHint(hint);
       else setMusicHint(null);
       return;
@@ -882,6 +917,27 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
           })}
         </div>
       )}
+      {musicDrag && musicCtx && (() => {
+        const targets = transferTargets(musicCtx.players, hass.states, musicDrag.source);
+        return targets.length > 0 ? (
+          <div class="nido-plan__music-tray" ref={trayRef} aria-hidden="true">
+            {targets.map((t) => (
+              <span
+                key={t.entity_id}
+                class="nido-plan__music-drop"
+                data-music-drop={t.entity_id}
+                data-over={musicDrag.overSpeaker === t.entity_id ? "true" : "false"}
+              >
+                <IconSpeaker size={16} />
+                <span>
+                  <b>{(hass.states[t.entity_id]?.attributes.friendly_name as string | undefined) ?? t.entity_id}</b>
+                  {t.area_id && musicCtx.areaNameById.get(t.area_id) && <small>{musicCtx.areaNameById.get(t.area_id)}</small>}
+                </span>
+              </span>
+            ))}
+          </div>
+        ) : null;
+      })()}
       {musicHint && !placing && (
         <div class="nido-plan__placing nido-plan__music-hint" role="status">
           <IconMusic size={16} />
