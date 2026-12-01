@@ -41,6 +41,15 @@ function seating(W: number, H: number, seats: number): JSX.Element {
   );
 }
 
+function chair(x: number, y: number, w: number, h: number, rot: number): JSX.Element {
+  return (
+    <g transform={`rotate(${rot} ${x + w / 2} ${y + h / 2})`}>
+      {R(x, y, w, h, 6, "nido-fur__soft")}
+      {L(x + 4, y + 5, x + w - 4, y + 5)}
+    </g>
+  );
+}
+
 const SYMBOLS: Record<FurnitureKind, Draw> = {
   bed_single: (W, H) => bed(W, H, 1),
   bed_double: (W, H) => bed(W, H, 2),
@@ -85,9 +94,34 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
       <circle cx={W * 0.78} cy={H * 0.42} r={2} class="nido-fur__solid" />
     </>
   ),
+  nightstand: (W, H) => (
+    <>
+      {R(0, 0, W, H, 3)}
+      <circle cx={W / 2} cy={H * 0.45} r={Math.min(W, H) * 0.28} class="nido-fur__soft" />
+      <circle cx={W / 2} cy={H * 0.45} r={2.5} class="nido-fur__solid" />
+      {L(4, H - 6, W - 4, H - 6)}
+    </>
+  ),
   sofa: (W, H) => seating(W, H, W >= 170 ? 3 : 2),
   armchair: (W, H) => seating(W, H, 1),
   /* Meuble bas, écran plat sur son pied au fond, angle de vue vers l'avant. */
+  /* Dos des livres vus de dessus, de largeurs et profondeurs variées. */
+  bookcase: (W, H) => {
+    const widths = [4, 3, 5, 3, 4, 6, 3, 4, 5, 3];
+    const books: JSX.Element[] = [];
+    for (let x = 4, i = 0; x < W - 8; i++) {
+      const w = widths[i % widths.length];
+      const h = H * (0.55 + (i % 3) * 0.1);
+      books.push(R(x, H - 3 - h, w, h, 0.6, i % 4 === 2 ? "nido-fur__soft" : undefined));
+      x += w + 1 + (i % 9 === 8 ? 10 : 0);
+    }
+    return (
+      <>
+        {R(0, 0, W, H, 1)}
+        {books}
+      </>
+    );
+  },
   tv: (W, H) => {
     const screenY = H * 0.14;
     return (
@@ -112,6 +146,39 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
           </>
         ))}
         {R(W * 0.04, chair * 0.45, W * 0.92, H - chair * 0.9, 4)}
+      </>
+    );
+  },
+  oval_table: (W, H) => {
+    const ch = Math.min(26, H * 0.24);
+    return (
+      <>
+        {[0.25, 0.5, 0.75].map((f) => (
+          <>
+            {chair(W * f - 18, 0, 36, ch, 0)}
+            {chair(W * f - 18, H - ch, 36, ch, 180)}
+          </>
+        ))}
+        {chair(-ch / 2 + 2, H / 2 - ch / 2, 36, ch, 270)}
+        {chair(W - 36 + ch / 2 - 2, H / 2 - ch / 2, 36, ch, 90)}
+        <ellipse cx={W / 2} cy={H / 2} rx={W / 2 - ch * 0.6} ry={H / 2 - ch * 0.6} />
+      </>
+    );
+  },
+  /* Plateau rond, quatre chaises tournées vers lui. */
+  round_table: (W, H) => {
+    const r = Math.min(W, H) * 0.34;
+    const cw = Math.min(40, r * 0.8);
+    const ch = cw * 0.7;
+    return (
+      <>
+        {[0, 90, 180, 270].map((a) => {
+          const t = ((a - 90) * Math.PI) / 180;
+          const x = W / 2 + Math.cos(t) * (r + ch * 0.35);
+          const y = H / 2 + Math.sin(t) * (r + ch * 0.35);
+          return chair(x - cw / 2, y - ch / 2, cw, ch, a);
+        })}
+        <circle cx={W / 2} cy={H / 2} r={r} />
       </>
     );
   },
@@ -198,6 +265,15 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
       </>
     );
   },
+  /* Porte vitrée et boutons en haut, poignée en façade. */
+  oven_column: (W, H) => (
+    <>
+      {R(0, 0, W, H, 2)}
+      {R(6, H * 0.18, W - 12, H * 0.56, 3, "nido-fur__soft")}
+      {L(W * 0.22, H * 0.86, W * 0.78, H * 0.86)}
+      {bars(3).map((i) => <circle cx={10 + i * 8} cy={H * 0.09} r={2.2} />)}
+    </>
+  ),
   bathtub: (W, H) => (
     <>
       {R(0, 0, W, H, 6)}
@@ -228,6 +304,15 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
       <ellipse cx={W / 2} cy={H * 0.64} rx={W * 0.26} ry={H * 0.22} class="nido-fur__soft" />
     </>
   ),
+  /* Barreaux vus de dessus, fixations aux deux bouts. */
+  towel_rail: (W, H) => (
+    <>
+      {R(0, H * 0.2, W, H * 0.6, H * 0.3, "nido-fur__soft")}
+      <circle cx={3} cy={H / 2} r={H * 0.32} />
+      <circle cx={W - 3} cy={H / 2} r={H * 0.32} />
+      {bars(6).map((i) => L(8 + (i * (W - 16)) / 5, H * 0.25, 8 + (i * (W - 16)) / 5, H * 0.75))}
+    </>
+  ),
   /* Radiateur en fonte vu de dessus : éléments à colonnes, robinet à un bout. */
   radiator: (W, H) => {
     const n = Math.max(4, Math.round((W - 10) / 6));
@@ -239,6 +324,14 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
       </>
     );
   },
+  /* Écran au centre, raccords en dessous. */
+  boiler: (W, H) => (
+    <>
+      {R(0, 0, W, H, 3)}
+      <rect x={W * 0.3} y={H * 0.34} width={W * 0.4} height={H * 0.18} rx={1.5} class="nido-fur__solid" />
+      {bars(4).map((i) => <circle cx={W * (0.2 + i * 0.2)} cy={H * 0.82} r={2.4} />)}
+    </>
+  ),
   /* Meuble bas à abattants : deux paires de chaussures dessinées dessus. */
   shoe_cabinet: (W, H) => {
     const pairs = Math.max(1, Math.floor(W / 30));
