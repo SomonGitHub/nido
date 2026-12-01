@@ -360,6 +360,15 @@ les « sections » du services.yaml ne sont qu'un regroupement d'interface (imbr
   « Écouter ici » (`transfer_queue` depuis celle qui joue), « Jouer avec » (`media_player.join`,
   si `supported_features` a GROUPING).
 - **File** : HA ne donne que le titre en cours, le suivant et le nombre de titres, pas la liste.
+- **Changer d'enceinte** (`moveMusic`, utilisé par le plan, `RoomMusic` et l'onglet Enceintes) :
+  `transfer_queue` si c'est la file de MA qui joue. Si la musique vient d'ailleurs (`externalSource` :
+  `media_content_id` en `spotify_connect://`, ou `source` ≠ « Music Assistant Queue » avec
+  `active_queue` nul), transférer jouerait la vieille file de MA (« la musique change ») : on cherche le
+  même titre (`maSearchTrack`, **titre dans `name` et 1er artiste dans `artist`** — ensemble dans
+  `name`, MA ne trouve rien), `findSameTrack` exige titre identique et artiste présent, sinon rien
+  n'est joué et `moveFailureText` renvoie vers l'app. Sinon : `media_pause` de la source d'abord (un
+  compte Spotify = un flux, MA attendrait 15 s puis refuserait), `play_media` `replace` + `radio_mode`
+  (la file de l'app ne suit pas), puis `media_seek` à la même position 2,5 s plus tard.
 - **Raccourcis** : épinglés depuis Parcourir, 12 max, partagés via MQTT retain (`nido/music/state`).
 - **Images** : l'imageproxy de MA (`http://<ip>:8095/…?size=0`) est ramené à `size=256`. Sur une
   page HTTPS il est bloqué (contenu mixte) : `Artwork` affiche alors l'icône du type. La pochette du

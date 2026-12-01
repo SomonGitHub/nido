@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { HassEntity } from "../types";
 import type { EntityRegistryEntry } from "./entities";
 import {
@@ -20,6 +20,10 @@ import {
   groupLeaderOf,
   coverPlayer,
   transferTargets,
+  externalSource,
+  findSameTrack,
+  moveFailureText,
+  moveMusic,
 } from "./music-assistant";
 
 function st(entity_id: string, state: string, attributes: Record<string, unknown> = {}, last_changed = ""): HassEntity {
@@ -315,5 +319,144 @@ describe("transferTargets", () => {
       "media_player.pico": st("media_player.pico", "unavailable"),
     };
     expect(transferTargets(players, states, "media_player.tv").map((p) => p.entity_id)).toEqual(["media_player.pc"]);
+  });
+});
+
+describe("musique jouée hors de la file MA", () => {
+  it("reconnaît Spotify Connect et les autres sources, pas la file de MA", () => {
+    expect(
+      externalSource(
+        st("media_player.salon_2", "playing", {
+          source: "Spotify Connect (Salon télévision)",
+          media_content_id: "spotify_connect://audio_source/ap42c75f4cbf53",
+          active_queue: null,
+        }),
+      ),
+    ).toBe("Spotify");
+    expect(externalSource(st("m", "playing", { source: "AirPlay (iPhone)", active_queue: null }))).toBe("AirPlay (iPhone)");
+    expect(
+      externalSource(
+        st("m", "playing", {
+          source: "Music Assistant Queue",
+          media_content_id: "spotify--JcJPwqKo://track/5Q7q",
+          active_queue: "ap42c75f4cbf53",
+        }),
+      ),
+    ).toBeNull();
+    expect(externalSource(undefined)).toBeNull();
+  });
+
+  const sections = [
+    {
+      type: "track" as const,
+      items: [
+        { uri: "a", name: "Melodrama (Remix)", media_type: "track" as const, image: null, subtitle: "disiz" },
+        { uri: "b", name: "melodrama", media_type: "track" as const, image: null, subtitle: "Lorde · Melodrama" },
+        { uri: "c", name: "Mélodrama", media_type: "track" as const, image: null, subtitle: "disiz, Theodora · on s'en rappellera pas" },
+      ],
+    },
+  ];
+  it("retrouve le même titre et le même artiste, accents et casse ignorés", () => {
+    expect(findSameTrack(sections, "melodrama", "disiz/Theodora")?.uri).toBe("c");
+    expect(findSameTrack(sections, "melodrama", null)?.uri).toBe("b");
+  });
+  it("préfère ne rien jouer plutôt qu'un autre morceau", () => {
+    expect(findSameTrack(sections, "melodrama", "Daft Punk")).toBeNull();
+    expect(findSameTrack([], "melodrama", "disiz")).toBeNull();
+  });
+  it("explique l'échec en nommant la source", () => {
+    expect(moveFailureText({ kind: "not_found", source: "Spotify" })).toContain("depuis l'app Spotify");
+    expect(moveFailureText({ kind: "transferred" })).toBeNull();
+  });
+});
+
+describe("moveMusic", () => {
+  const players = [
+    { entity_id: "media_player.salon_2", configEntryId: "ma", area_id: "salon" },
+    { entity_id: "media_player.pc", configEntryId: "ma", area_id: "salon" },
+  ];
+  function fakeHass(states: Record<string, HassEntity>, searchResponse: unknown) {
+    const calls: Array<[string, string, Record<string, unknown>]> = [];
+    const ws: Array<Record<string, unknown>> = [];
+    const hass = {
+      states,
+      language: "fr",
+      callService: async (d: string, sv: string, data?: Record<string, unknown>) => {
+        calls.push([d, sv, data ?? {}]);
+      },
+      callWS: async (msg: Record<string, unknown>) => {
+        ws.push(msg);
+        return { response: searchResponse };
+      },
+      connection: { subscribeEvents: async () => () => undefined },
+    };
+    return { hass: hass as never, calls, ws };
+  }
+
+  it("transfère la file quand c'est la file de MA qui joue", async () => {
+    const { hass, calls } = fakeHass(
+      { "media_player.salon_2": st("media_player.salon_2", "playing", { source: "Music Assistant Queue", active_queue: "q" }) },
+      {},
+    );
+    expect(await moveMusic(hass, players, "media_player.salon_2", "media_player.pc")).toEqual({ kind: "transferred" });
+    expect(calls).toEqual([
+      ["music_assistant", "transfer_queue", { entity_id: "media_player.pc", source_player: "media_player.salon_2", auto_play: true }],
+    ]);
+  });
+
+  it("rejoue le même titre au même endroit quand la musique vient de Spotify Connect", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T17:26:35+01:00"));
+    const { hass, calls, ws } = fakeHass(
+      {
+        "media_player.salon_2": st("media_player.salon_2", "playing", {
+          source: "Spotify Connect (Salon télévision)",
+          media_content_id: "spotify_connect://audio_source/ap42c75f4cbf53",
+          active_queue: null,
+          media_title: "melodrama",
+          media_artist: "disiz",
+          media_duration: 176,
+          media_position: 0,
+          media_position_updated_at: "2026-12-01T17:26:05+01:00",
+        }),
+      },
+      {
+        tracks: [
+          {
+            media_type: "track",
+            uri: "library://track/5",
+            name: "melodrama",
+            artists: [{ name: "disiz" }, { name: "Theodora" }],
+            album: { name: "on s'en rappellera pas" },
+          },
+        ],
+      },
+    );
+    expect(await moveMusic(hass, players, "media_player.salon_2", "media_player.pc")).toEqual({ kind: "replayed", source: "Spotify" });
+    expect(ws[0]).toMatchObject({ service: "search", service_data: { name: "melodrama", artist: "disiz", media_type: ["track"] } });
+    expect(calls[0]).toEqual(["media_player", "media_pause", { entity_id: "media_player.salon_2" }]);
+    expect(calls[1]).toEqual([
+      "music_assistant",
+      "play_media",
+      { entity_id: "media_player.pc", media_id: "library://track/5", media_type: "track", enqueue: "replace", radio_mode: true },
+    ]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(calls[2]).toEqual(["media_player", "media_seek", { entity_id: "media_player.pc", seek_position: 30 }]);
+    vi.useRealTimers();
+  });
+
+  it("ne joue rien si le titre n'est pas retrouvé", async () => {
+    const { hass, calls } = fakeHass(
+      {
+        "media_player.salon_2": st("media_player.salon_2", "playing", {
+          media_content_id: "spotify_connect://audio_source/x",
+          media_title: "Inconnu",
+          media_artist: "Personne",
+        }),
+      },
+      { tracks: [] },
+    );
+    expect(await moveMusic(hass, players, "media_player.salon_2", "media_player.pc")).toEqual({ kind: "not_found", source: "Spotify" });
+    expect(calls).toEqual([]);
   });
 });
