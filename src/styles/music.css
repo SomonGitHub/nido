@@ -965,3 +965,6 @@
   color: var(--hero-dark-ink);
   font-size: 13px;
 }
+.nido-plan__music-hint { padding: 10px 16px; pointer-events: none; }
+.nido-plan__music-hint svg { flex-shrink: 0; color: var(--plan-music); }
+.nido-plan__music-hint span { white-space: normal; }

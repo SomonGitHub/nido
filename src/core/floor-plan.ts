@@ -328,3 +328,18 @@ export function musicEmitter(room: PlacedRoom, devices: PlacedDevice[], entityId
   const main = room.rects.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
   return { x: main.x + main.w / 2, y: main.y + main.h / 2 };
 }
+
+/** Point sur la grille des appareils (pas de `step` cases). */
+export function snapToGrid(v: number, step: number): number {
+  return Math.round(v / step) * step;
+}
+
+/** Déplacement d'un appareil : on part du point de grille le plus proche dans
+ *  le sens du mouvement, pour qu'un appareil hors grille s'y remette au
+ *  premier geste au lieu de garder son décalage. */
+export function stepOnGrid(v: number, delta: number, step: number): number {
+  if (delta === 0) return v;
+  const eps = 1e-9;
+  const base = delta > 0 ? Math.floor(v / step + eps) * step : Math.ceil(v / step - eps) * step;
+  return base + delta;
+}

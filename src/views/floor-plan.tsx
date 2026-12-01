@@ -500,13 +500,39 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
   const [musicDrag, setMusicDrag] = useState<{ from: string; x: number; y: number; over: string | null } | null>(null);
   const musicPress = useRef<{ id: number; sx: number; sy: number; from: string; source: string; active: boolean } | null>(null);
 
+  const [musicHint, setMusicHint] = useState<string | null>(null);
+  const hintTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(hintTimer.current), []);
+  const flashMusicHint = (text: string) => {
+    setMusicHint(text);
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setMusicHint(null), 3500);
+  };
+
+  /* Une pièce reçoit la musique si elle a une enceinte MA joignable : une
+     enceinte indisponible ferait échouer le transfert sans rien dire. */
+  const canReceive = (id: string, from: string) => {
+    const m = id !== from ? roomMusic.get(id) : undefined;
+    return !!m && hass.states[m.entityId]?.state !== "unavailable";
+  };
+
   const musicTarget = (clientX: number, clientY: number, from: string) => {
     const r = houseRef.current!.getBoundingClientRect();
     const x = clientX - r.left;
     const y = clientY - r.top;
     const room = roomAtPoint(layout.rooms, x / cell, y / cell);
     const id = room?.area.area_id ?? null;
-    return { x, y, over: id && id !== from && roomMusic.has(id) ? id : null };
+    return { x, y, room: id, over: id && canReceive(id, from) ? id : null };
+  };
+
+  const dropHint = (from: string, room: string | null): string | null => {
+    if (!layout.rooms.some((r) => canReceive(r.area.area_id, from))) {
+      return "Aucune autre pièce de cet étage n'a d'enceinte Music Assistant disponible";
+    }
+    if (room && room !== from && !canReceive(room, from)) {
+      return `Pas d'enceinte Music Assistant disponible dans ${rooms.get(room)?.area.name ?? "cette pièce"}`;
+    }
+    return null;
   };
 
   const onNoteDown = (e: JSX.TargetedPointerEvent<HTMLButtonElement>, from: string, source: string) => {
@@ -525,7 +551,10 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
     e.stopPropagation();
     if (!p.active && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) <= DRAG_THRESHOLD) return;
     p.active = true;
-    setMusicDrag({ from: p.from, ...musicTarget(e.clientX, e.clientY, p.from) });
+    const t = musicTarget(e.clientX, e.clientY, p.from);
+    setMusicDrag({ from: p.from, x: t.x, y: t.y, over: t.over });
+    setMusicHint(dropHint(p.from, t.room) ?? "Déposez la musique sur une pièce en violet");
+    window.clearTimeout(hintTimer.current);
   };
   const onNoteUp = (e: JSX.TargetedPointerEvent<HTMLButtonElement>) => {
     const p = musicPress.current;
@@ -537,9 +566,15 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
       hass.callService("media_player", "media_play_pause", { entity_id: p.source });
       return;
     }
-    const { over } = musicTarget(e.clientX, e.clientY, p.from);
+    const { over, room } = musicTarget(e.clientX, e.clientY, p.from);
     const target = over ? roomMusic.get(over)?.entityId : null;
-    if (!over || !target || target === p.source) return;
+    if (!over || !target || target === p.source) {
+      const hint = dropHint(p.from, room);
+      if (hint) flashMusicHint(hint);
+      else setMusicHint(null);
+      return;
+    }
+    setMusicHint(null);
     maTransfer(hass, p.source, target).catch((err) => console.warn("Nido: transfer_queue failed", err));
     setSelected(over);
     setPanelOpen(true);
@@ -547,6 +582,7 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
   const onNoteCancel = () => {
     musicPress.current = null;
     setMusicDrag(null);
+    setMusicHint(null);
   };
 
   /* ─── Actions ─── */
@@ -699,7 +735,7 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
                     ? null
                     : musicDrag.over === r.area.area_id
                       ? "over"
-                      : r.area.area_id !== musicDrag.from && roomMusic.has(r.area.area_id)
+                      : canReceive(r.area.area_id, musicDrag.from)
                         ? "target"
                         : null
                 }
@@ -844,6 +880,12 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
               />
             );
           })}
+        </div>
+      )}
+      {musicHint && !placing && (
+        <div class="nido-plan__placing nido-plan__music-hint" role="status">
+          <IconMusic size={16} />
+          <span>{musicHint}</span>
         </div>
       )}
       {placing && (

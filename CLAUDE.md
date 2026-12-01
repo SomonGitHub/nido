@@ -375,6 +375,9 @@ les « sections » du services.yaml ne sont qu'un regroupement d'interface (imbr
     (elle remplace l'icône de l'enceinte posée). Toucher = lecture/pause ; glisser la note sur une autre
     pièce qui a une enceinte (contour pointillé, plein au survol, `roomAtPoint`) = `transfer_queue`.
     La note capture le pointeur et arrête la propagation : le viewport ne déplace pas le plan.
+    Une pièce ne reçoit que si son enceinte MA n'est pas `unavailable` (`canReceive`). Pendant le glisser,
+    un bandeau (`.nido-plan__music-hint`) dit où déposer, ou qu'aucune autre pièce de l'étage n'a
+    d'enceinte disponible ; lâcher sur une pièce sans enceinte le redit 3,5 s.
 - **Écran de veille « Pochette »** (`nido.screensaverMusic`, **par appareil**, actif par défaut, réglage
   dans Ambiance sous les styles, visible seulement s'il y a une enceinte MA) : de jour, quand une enceinte
   **joue** (pas en pause), remplace le style choisi. `coverPlayer` : l'enceinte de la pièce

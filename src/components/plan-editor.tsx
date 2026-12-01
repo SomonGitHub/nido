@@ -5,6 +5,8 @@ import {
   areasOnFloor,
   autoLayout,
   clampToRoom,
+  snapToGrid,
+  stepOnGrid,
   floorKind,
   openingSegment,
   PLACEABLE_DOMAINS,
@@ -510,10 +512,15 @@ export function PlanEditor({ floors, byArea, plan, initialFloor, synced, onSave,
   const addDevice = (areaId: string, entityId: string) => {
     const r0 = placed[areaId][0];
     const others = devicesOf(areaId);
-    /* Au centre de la pièce, décalé d'un cran par appareil déjà posé pour ne
-       pas empiler les icônes. */
+    /* Au centre de la pièce, décalé d'une case par appareil déjà posé pour ne
+       pas empiler les icônes ; toujours sur la grille, sinon il ne pourrait
+       plus s'aligner sur les autres. */
     const n = others.length;
-    const pos = clampToRoom(placed[areaId], r0.x + r0.w / 2 + (n % 3) * 0.75, r0.y + r0.h / 2 + Math.floor(n / 3) * 0.75);
+    const pos = clampToRoom(
+      placed[areaId],
+      snapToGrid(r0.x + r0.w / 2 + (n % 3), DEVICE_STEP),
+      snapToGrid(r0.y + r0.h / 2 + Math.floor(n / 3), DEVICE_STEP),
+    );
     const device: PlanDevice = { id: newId(), entity_id: entityId, dx: pos.x - r0.x, dy: pos.y - r0.y };
     updateFloor({ devices: { ...stored.devices, [areaId]: [...others, device] } });
     setSel({ kind: "device", areaId, id: device.id });
@@ -523,8 +530,10 @@ export function PlanEditor({ floors, byArea, plan, initialFloor, synced, onSave,
     const rects = placed[areaId];
     const d = devicesOf(areaId).find((x) => x.id === id);
     if (!d) return;
-    const x = rects[0].x + d.dx + dx;
-    const y = rects[0].y + d.dy + dy;
+    const ndx = stepOnGrid(d.dx, dx, DEVICE_STEP);
+    const ndy = stepOnGrid(d.dy, dy, DEVICE_STEP);
+    const x = rects[0].x + ndx;
+    const y = rects[0].y + ndy;
     if (!rects.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)) {
       flash("Un appareil reste dans sa pièce");
       return;
@@ -532,7 +541,7 @@ export function PlanEditor({ floors, byArea, plan, initialFloor, synced, onSave,
     updateFloor({
       devices: {
         ...stored.devices,
-        [areaId]: devicesOf(areaId).map((o) => (o.id === id ? { ...o, dx: o.dx + dx, dy: o.dy + dy } : o)),
+        [areaId]: devicesOf(areaId).map((o) => (o.id === id ? { ...o, dx: ndx, dy: ndy } : o)),
       },
     });
   };
