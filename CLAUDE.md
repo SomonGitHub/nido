@@ -378,6 +378,10 @@ les « sections » du services.yaml ne sont qu'un regroupement d'interface (imbr
     Une pièce ne reçoit que si son enceinte MA n'est pas `unavailable` (`canReceive`). Pendant le glisser,
     un bandeau (`.nido-plan__music-hint`) dit où déposer, ou qu'aucune autre pièce de l'étage n'a
     d'enceinte disponible ; lâcher sur une pièce sans enceinte le redit 3,5 s.
+    En bas du plan, un bandeau d'enceintes (`.nido-plan__music-tray`, `transferTargets` : toutes les
+    autres enceintes MA joignables, **même pièce comprise**) sert aussi de cible : c'est la seule façon
+    d'atteindre une autre enceinte de la pièce qui joue. Détection par rectangles (`speakerAt`), le
+    pointeur restant capturé par la note.
 - **Écran de veille « Pochette »** (`nido.screensaverMusic`, **par appareil**, actif par défaut, réglage
   dans Ambiance sous les styles, visible seulement s'il y a une enceinte MA) : de jour, quand une enceinte
   **joue** (pas en pause), remplace le style choisi. `coverPlayer` : l'enceinte de la pièce

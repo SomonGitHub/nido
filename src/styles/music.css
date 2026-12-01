@@ -968,3 +968,46 @@
 .nido-plan__music-hint { padding: 10px 16px; pointer-events: none; }
 .nido-plan__music-hint svg { flex-shrink: 0; color: var(--plan-music); }
 .nido-plan__music-hint span { white-space: normal; }
+.nido-plan__music-tray {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 9;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nido-plan__music-drop {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 16px 8px 12px;
+  box-sizing: border-box;
+  border-radius: var(--r-md);
+  background: var(--bg-card-elev);
+  color: var(--ink-1);
+  border: 2px dashed var(--plan-music);
+  box-shadow: 0 8px 24px rgba(20, 12, 6, 0.25);
+  transition: transform 150ms var(--ease-out), background 150ms;
+}
+.nido-plan__music-drop > svg { flex-shrink: 0; color: var(--plan-music); }
+.nido-plan__music-drop > span { min-width: 0; display: flex; flex-direction: column; }
+.nido-plan__music-drop b,
+.nido-plan__music-drop small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nido-plan__music-drop b { font-size: 13px; font-weight: 600; }
+.nido-plan__music-drop small { font-size: 11px; color: var(--ink-3); }
+.nido-plan__music-drop[data-over="true"] {
+  border-style: solid;
+  background: var(--plan-music);
+  color: #fff;
+  transform: scale(1.05);
+}
+.nido-plan__music-drop[data-over="true"] > svg,
+.nido-plan__music-drop[data-over="true"] small { color: rgba(255, 255, 255, 0.85); }
+@media (prefers-reduced-motion: reduce) { .nido-plan__music-drop { transition: none; } }

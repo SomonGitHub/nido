@@ -437,3 +437,9 @@ export function coverPlayer(players: MaPlayer[], states: Record<string, HassEnti
   const source = playingSource(players, states);
   return source && hasMedia(states[source]) ? source : null;
 }
+
+/** Enceintes qui peuvent recevoir la file de `source` : toutes les autres
+ *  enceintes MA joignables, y compris dans la même pièce. */
+export function transferTargets(players: MaPlayer[], states: Record<string, HassEntity>, source: string): MaPlayer[] {
+  return players.filter((p) => p.entity_id !== source && !!states[p.entity_id] && states[p.entity_id].state !== "unavailable");
+}
