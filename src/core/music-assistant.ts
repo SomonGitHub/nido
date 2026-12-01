@@ -1,5 +1,5 @@
 import type { HassEntity, HassObject } from "../types";
-import type { EntityRegistryEntry } from "./entities";
+import type { DeviceRegistryEntry, EntityRegistryEntry } from "./entities";
 import type { Stamped } from "./mqtt-sync";
 
 /* Music Assistant passe par les services HA (music_assistant.*) : pas de
@@ -181,7 +181,13 @@ export function parseQueue(res: unknown, entityId: string): MaQueue | null {
   };
 }
 
-export function musicPlayers(registry: EntityRegistryEntry[], exposed: Set<string>): MaPlayer[] {
+/** La pièce vient souvent de l'appareil (entité sans `area_id`), comme dans `resolveEntities`. */
+export function musicPlayers(
+  registry: EntityRegistryEntry[],
+  exposed: Set<string>,
+  devices: DeviceRegistryEntry[] = [],
+): MaPlayer[] {
+  const deviceArea = new Map(devices.map((d) => [d.id, d.area_id] as const));
   return registry
     .filter(
       (e) =>
@@ -190,7 +196,11 @@ export function musicPlayers(registry: EntityRegistryEntry[], exposed: Set<strin
         !e.disabled_by &&
         exposed.has(e.entity_id),
     )
-    .map((e) => ({ entity_id: e.entity_id, configEntryId: e.config_entry_id ?? null, area_id: e.area_id }));
+    .map((e) => ({
+      entity_id: e.entity_id,
+      configEntryId: e.config_entry_id ?? null,
+      area_id: e.area_id ?? (e.device_id ? deviceArea.get(e.device_id) ?? null : null),
+    }));
 }
 
 const ACTIVE_STATES = new Set(["playing", "paused", "buffering"]);

@@ -176,6 +176,14 @@ describe("musicPlayers", () => {
     );
     expect(players).toEqual([{ entity_id: "media_player.salon_2", configEntryId: "ma1", area_id: "salon" }]);
   });
+  it("prend la pièce de l'appareil quand l'entité n'en a pas", () => {
+    const players = musicPlayers(
+      [reg("media_player.salon_2", "music_assistant", { config_entry_id: "ma1", device_id: "dev1" })],
+      new Set(["media_player.salon_2"]),
+      [{ id: "dev1", area_id: "salon", name: null, name_by_user: null }],
+    );
+    expect(players[0].area_id).toBe("salon");
+  });
 });
 
 describe("pickActivePlayer", () => {
