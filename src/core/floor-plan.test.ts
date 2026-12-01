@@ -13,6 +13,8 @@ import {
   roomWalls,
   roomAtPoint,
   musicEmitter,
+  snapToGrid,
+  stepOnGrid,
   type PlacedDevice,
   type PlacedRoom,
   type PlanRect,
@@ -247,5 +249,23 @@ describe("roomAtPoint / musicEmitter", () => {
     const device = { id: "d", entity_id: "media_player.salon", dx: 0, dy: 0, area_id: "salon", x: 1.5, y: 2 } as PlacedDevice;
     expect(musicEmitter(salon, [device], "media_player.salon")).toEqual({ x: 1.5, y: 2 });
     expect(musicEmitter(salon, [device], "media_player.autre")).toEqual({ x: 4, y: 5.5 });
+  });
+});
+
+describe("grille des appareils", () => {
+  it("pose sur la demi-case la plus proche", () => {
+    expect(snapToGrid(5.75, 0.5)).toBe(6);
+    expect(snapToGrid(5.2, 0.5)).toBe(5);
+    expect(snapToGrid(3.5, 0.5)).toBe(3.5);
+  });
+  it("un appareil hors grille s'y remet au premier déplacement, dans le sens du geste", () => {
+    expect(stepOnGrid(5.75, 0.5, 0.5)).toBe(6);
+    expect(stepOnGrid(5.75, -0.5, 0.5)).toBe(5.5);
+    expect(stepOnGrid(5.25, 1, 0.5)).toBe(6);
+  });
+  it("un appareil sur la grille avance d'un pas exact", () => {
+    expect(stepOnGrid(6, 0.5, 0.5)).toBe(6.5);
+    expect(stepOnGrid(6, -0.5, 0.5)).toBe(5.5);
+    expect(stepOnGrid(6, 0, 0.5)).toBe(6);
   });
 });
