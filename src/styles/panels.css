@@ -614,6 +614,30 @@
   }
 }
 
+/* Téléphone : la première rangée porte la météo et jusqu'à 5 icônes (Demande à
+   Nido, Musique, Bloc note, Notifications, Réglages). La météo garde l'icône et
+   la température, sans libellé ; les icônes se resserrent. */
+@media (max-width: 600px) {
+  .nido-topbar { column-gap: 8px; }
+  .nido-topbar .nido-weather-pill { gap: 6px; padding: 6px 12px 6px 10px; }
+  .nido-topbar .nido-weather-pill__sep,
+  .nido-topbar .nido-weather-pill__label { display: none; }
+  .nido-topbar__icons,
+  .nido-topbar__utility { gap: 6px; }
+  .nido-topbar__icons > .nido-bell-btn,
+  .nido-topbar__icons > .n-pill-btn--ghost { width: 40px; min-width: 40px; }
+}
+/* Petits téléphones (320 px) : les icônes prennent toute la première rangée,
+   la météo descend à côté des pastilles. */
+@media (max-width: 359px) {
+  .nido-topbar {
+    grid-template-areas:
+      "icons icons"
+      "weather utility"
+      "brand brand";
+  }
+}
+
 
 /* ========== Shopping Panel ========== */
 .nido-shopping-panel {
