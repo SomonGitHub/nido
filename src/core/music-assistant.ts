@@ -288,6 +288,26 @@ export async function maSearch(hass: HassObject, configEntryId: string, query: s
   );
 }
 
+/** Recherche d'un titre précis : MA ne trouve rien si titre et artiste sont
+ *  mis ensemble dans `name`, il faut le champ `artist` à part. */
+export async function maSearchTrack(
+  hass: HassObject,
+  configEntryId: string,
+  title: string,
+  artist: string | null,
+): Promise<MaSearchSection[]> {
+  const first = artist?.split(/[,/&]| feat\.? /i)[0]?.trim();
+  return parseSearch(
+    await callWithResponse(hass, "search", {
+      config_entry_id: configEntryId,
+      name: title,
+      media_type: ["track"],
+      limit: 8,
+      ...(first ? { artist: first } : {}),
+    }),
+  );
+}
+
 export async function maLibrary(hass: HassObject, configEntryId: string, type: MaMediaType): Promise<MaItem[]> {
   return parseLibrary(
     await callWithResponse(hass, "get_library", {
@@ -442,4 +462,79 @@ export function coverPlayer(players: MaPlayer[], states: Record<string, HassEnti
  *  enceintes MA joignables, y compris dans la même pièce. */
 export function transferTargets(players: MaPlayer[], states: Record<string, HassEntity>, source: string): MaPlayer[] {
   return players.filter((p) => p.entity_id !== source && !!states[p.entity_id] && states[p.entity_id].state !== "unavailable");
+}
+
+/* Musique lancée hors de la file MA (Spotify Connect depuis l'app Spotify,
+   AirPlay depuis un téléphone…) : `transfer_queue` déplace la file de MA,
+   qui n'a rien à voir avec ce qu'on entend. On rejoue alors le même titre. */
+
+const MA_QUEUE_SOURCE = "Music Assistant Queue";
+
+/** Nom de la source extérieure qui joue, ou null si c'est la file de MA. */
+export function externalSource(state: HassEntity | undefined): string | null {
+  if (!state) return null;
+  const a = state.attributes;
+  const source = str(a.source);
+  const content = str(a.media_content_id) ?? "";
+  if (content.startsWith("spotify_connect://")) return "Spotify";
+  if (source && source !== MA_QUEUE_SOURCE && a.active_queue == null) return source;
+  return null;
+}
+
+function normalize(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Le même titre dans les résultats d'une recherche : nom identique et, si on
+ *  le connaît, artiste présent. Mieux vaut rien qu'un autre morceau. */
+export function findSameTrack(sections: MaSearchSection[], title: string, artist: string | null): MaItem | null {
+  const tracks = sections.find((s) => s.type === "track")?.items ?? [];
+  const t = normalize(title);
+  const firstArtist = artist ? normalize(artist.split(/[,/&]| feat\.? /i)[0] ?? "") : "";
+  return (
+    tracks.find((i) => normalize(i.name) === t && (!firstArtist || normalize(i.subtitle).includes(firstArtist))) ?? null
+  );
+}
+
+export type MoveResult = { kind: "transferred" } | { kind: "replayed"; source: string } | { kind: "not_found"; source: string };
+
+/** Fait passer ce qu'on entend de `from` à `to`. */
+export async function moveMusic(hass: HassObject, players: MaPlayer[], from: string, to: string): Promise<MoveResult> {
+  const state = hass.states[from];
+  const source = externalSource(state);
+  if (!source) {
+    await maTransfer(hass, from, to);
+    return { kind: "transferred" };
+  }
+  const entry = players.find((p) => p.entity_id === from)?.configEntryId ?? players.find((p) => p.configEntryId)?.configEntryId;
+  const title = str(state?.attributes.media_title);
+  if (!entry || !title) return { kind: "not_found", source };
+  const artist = str(state?.attributes.media_artist);
+  const match = findSameTrack(await maSearchTrack(hass, entry, title, artist), title, artist);
+  if (!match) return { kind: "not_found", source };
+  const progress = state ? playerProgress(state, Date.now()) : null;
+  /* Un compte Spotify ne lit qu'un flux à la fois : libérer la source d'abord,
+     sinon MA attend 15 s puis refuse (« limit of 1 concurrent source streams »). */
+  await hass.callService("media_player", "media_pause", { entity_id: from }).catch(() => undefined);
+  /* Mode radio : la file de l'app Spotify ne suit pas, des titres proches prennent le relais. */
+  await maPlay(hass, to, match, "replace", true);
+  if (progress && progress.position > 5) {
+    globalThis.setTimeout(() => {
+      hass
+        .callService("media_player", "media_seek", { entity_id: to, seek_position: Math.floor(progress.position) })
+        .catch(() => undefined);
+    }, 2500);
+  }
+  return { kind: "replayed", source };
+}
+
+export function moveFailureText(result: MoveResult): string | null {
+  return result.kind === "not_found"
+    ? `Ce titre vient de ${result.source} et n'a pas été retrouvé dans Music Assistant : changez d'enceinte depuis l'app ${result.source}`
+    : null;
 }

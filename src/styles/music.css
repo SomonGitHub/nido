@@ -1011,3 +1011,4 @@
 .nido-plan__music-drop[data-over="true"] > svg,
 .nido-plan__music-drop[data-over="true"] small { color: rgba(255, 255, 255, 0.85); }
 @media (prefers-reduced-motion: reduce) { .nido-plan__music-drop { transition: none; } }
+.nido-room-music__notice { font-size: 12px; line-height: 1.4; color: var(--warning); }

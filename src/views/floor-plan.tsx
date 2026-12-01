@@ -54,7 +54,14 @@ import { MeasureHistoryChart } from "../components/measure-history-chart";
 import { ThermostatPopover } from "../components/thermostat-popover";
 import { RoomMusic } from "../components/room-music";
 import { useMusicContext } from "../core/music-context";
-import { hasMedia, maTransfer, musicByRoom, transferTargets, type RoomMusic as RoomMusicInfo } from "../core/music-assistant";
+import {
+  hasMedia,
+  moveFailureText,
+  moveMusic,
+  musicByRoom,
+  transferTargets,
+  type RoomMusic as RoomMusicInfo,
+} from "../core/music-assistant";
 import {
   IconActivity,
   IconArrowRight,
@@ -554,6 +561,18 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
     return null;
   };
 
+  const runMove = (from: string, to: string) => {
+    moveMusic(hass, musicCtx?.players ?? [], from, to)
+      .then((result) => {
+        const text = moveFailureText(result);
+        if (text) flashMusicHint(text);
+      })
+      .catch((err) => {
+        console.warn("Nido: moving music failed", err);
+        flashMusicHint("La musique n'a pas pu changer d'enceinte");
+      });
+  };
+
   const onNoteDown = (e: JSX.TargetedPointerEvent<HTMLButtonElement>, from: string, source: string) => {
     e.stopPropagation();
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -593,7 +612,7 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
     const speaker = speakerAt(e.clientX, e.clientY);
     if (speaker) {
       setMusicHint(null);
-      maTransfer(hass, p.source, speaker).catch((err) => console.warn("Nido: transfer_queue failed", err));
+      runMove(p.source, speaker);
       const area = musicCtx?.players.find((x) => x.entity_id === speaker)?.area_id;
       if (area && rooms.has(area)) {
         setSelected(area);
@@ -610,7 +629,7 @@ export function FloorPlan({ hass, areas, floors, byArea, variant, plan, mainPowe
       return;
     }
     setMusicHint(null);
-    maTransfer(hass, p.source, target).catch((err) => console.warn("Nido: transfer_queue failed", err));
+    runMove(p.source, target);
     setSelected(over);
     setPanelOpen(true);
   };

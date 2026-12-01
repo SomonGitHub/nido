@@ -5,7 +5,8 @@ import {
   groupLeaderOf,
   hasMedia,
   maPlay,
-  maTransfer,
+  moveFailureText,
+  moveMusic,
   musicByRoom,
   playingSource,
   type MusicShortcut,
@@ -27,6 +28,7 @@ const SHORTCUTS_SHOWN = { compact: 4, full: 8 };
 export function RoomMusic({ hass, areaId, compact = false }: RoomMusicProps) {
   const music = useMusicContext();
   const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   if (!music) return null;
   const { areaNameById } = music;
   const room = musicByRoom(music.players, hass.states).get(areaId);
@@ -110,7 +112,7 @@ export function RoomMusic({ hass, areaId, compact = false }: RoomMusicProps) {
 
       {!unavailable && source && !playing && (
         <div class="nido-room-music__bring">
-          <button type="button" class="n-pill-btn" disabled={pending} onClick={() => run(() => maTransfer(hass, source, id))}>
+          <button type="button" class="n-pill-btn" disabled={pending} onClick={() => run(async () => setNotice(moveFailureText(await moveMusic(hass, music.players, source, id))))}>
             Faire venir la musique · {sourceLabel}
           </button>
           {canGroup(hass.states[source]) && (
@@ -127,6 +129,8 @@ export function RoomMusic({ hass, areaId, compact = false }: RoomMusicProps) {
           )}
         </div>
       )}
+
+      {notice && <div class="nido-room-music__notice" role="status">{notice}</div>}
 
       {!unavailable && shortcuts.length > 0 && (
         <div class="nido-room-music__shortcuts">
