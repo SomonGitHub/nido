@@ -14,7 +14,8 @@ import {
   maPlay,
   maQueue,
   maSearch,
-  maTransfer,
+  moveFailureText,
+  moveMusic,
   nextRepeat,
   playerProgress,
   toggleShortcut,
@@ -620,12 +621,14 @@ function SpeakersTab({
   activeId,
   areaNameById,
   onSelect,
+  onNotice,
 }: {
   hass: HassObject;
   players: MaPlayer[];
   activeId: string;
   areaNameById: Map<string, string>;
   onSelect: (id: string) => void;
+  onNotice: (text: string) => void;
 }) {
   const active = hass.states[activeId];
   const members = groupMembers(active);
@@ -672,7 +675,8 @@ function SpeakersTab({
                     type="button"
                     class="n-pill-btn"
                     onClick={async () => {
-                      await maTransfer(hass, source, p.entity_id);
+                      const text = moveFailureText(await moveMusic(hass, players, source, p.entity_id));
+                      if (text) onNotice(text);
                       onSelect(p.entity_id);
                     }}
                   >
@@ -796,6 +800,7 @@ export function MusicPanel({ hass, music, areaNameById, onClose }: MusicPanelPro
                         activeId={activeId}
                         areaNameById={areaNameById}
                         onSelect={music.selectPlayer}
+                        onNotice={showStatus}
                       />
                     )}
                   </div>

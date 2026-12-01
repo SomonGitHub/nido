@@ -1,6 +1,6 @@
 {
   "name": "nido-dashboard",
-  "version": "0.3.83",
+  "version": "0.3.85",
   "description": "Nido — dashboard familial Home Assistant (custom panel)",
   "type": "module",
   "private": true,
