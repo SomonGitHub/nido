@@ -75,6 +75,16 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
       </>
     );
   },
+  /* Tiroirs en façade (bas), lampe et vide-poche posés dessus. */
+  dresser: (W, H) => (
+    <>
+      {R(0, 0, W, H, 2)}
+      {L(3, H - 7, W - 3, H - 7)}
+      {R(W * 0.12, H * 0.25, W * 0.3, H * 0.28, 2, "nido-fur__soft")}
+      <circle cx={W * 0.78} cy={H * 0.42} r={H * 0.2} class="nido-fur__soft" />
+      <circle cx={W * 0.78} cy={H * 0.42} r={2} class="nido-fur__solid" />
+    </>
+  ),
   sofa: (W, H) => seating(W, H, W >= 170 ? 3 : 2),
   armchair: (W, H) => seating(W, H, 1),
   /* Meuble bas, écran plat sur son pied au fond, angle de vue vers l'avant. */
@@ -174,6 +184,20 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
       {L(6, H * 0.14, W * 0.4, H * 0.14)}
     </>
   ),
+  /* Panier en grille, poignée en façade : on le distingue du lave-linge. */
+  dishwasher: (W, H) => {
+    const iw = W - 12;
+    const ih = H * 0.72;
+    return (
+      <>
+        {R(0, 0, W, H, 3)}
+        {R(6, 6, iw, ih, 2)}
+        {bars(4).map((i) => L(6 + ((i + 1) * iw) / 5, 9, 6 + ((i + 1) * iw) / 5, 3 + ih))}
+        {bars(3).map((i) => L(9, 6 + ((i + 1) * ih) / 4, 3 + iw, 6 + ((i + 1) * ih) / 4))}
+        {L(W * 0.3, H - 6, W * 0.7, H - 6)}
+      </>
+    );
+  },
   bathtub: (W, H) => (
     <>
       {R(0, 0, W, H, 6)}

@@ -241,9 +241,9 @@ sans choix, la tablette `touch` ouvre sur le plan). La vue compacte Echo Show a 
   Dans l'éditeur : liste « Poser un appareil », glisser par pas de 0,5 case, flèches, refus
   hors de la pièce.
 - **Meubles** (`furniture[area_id]: PlanFurniture[]`, optionnel dans `StoredFloor`) : dessin seul,
-  sans entité. 21 types (`FURNITURE`, groupés par `FURNITURE_GROUPS` : Chambre, Salon, Bureau,
-  Cuisine, Salle de bain, Entrée et divers — lits, armoire, canapé, télé, tables, bureau et chaise,
-  évier, plaques, frigo, lave-linge, baignoire, douche, lavabo, WC, radiateur en fonte, meuble à
+  sans entité. 23 types (`FURNITURE`, groupés par `FURNITURE_GROUPS` : Chambre, Salon, Bureau,
+  Cuisine, Salle de bain, Entrée et divers — lits, armoire, commode, canapé, télé, tables, bureau et chaise,
+  évier, plaques, frigo, lave-linge, lave-vaisselle, baignoire, douche, lavabo, WC, radiateur en fonte, meuble à
   chaussures, plante), taille réelle en mètres ; la façade d'un meuble est son côté bas. Le plan n'a pas
   d'échelle : on suppose **une case = 50 cm** (`METERS_PER_CELL`), réduit à 70 % de la pièce si
   besoin. `dx`/`dy` = centre relatif au 1er rectangle (comme les appareils), `w`/`h` en cases avant
