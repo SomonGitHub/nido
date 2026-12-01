@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "preact/hooks";
 import type { HassObject } from "../types";
-import type { EntityRegistryEntry } from "./entities";
+import type { DeviceRegistryEntry, EntityRegistryEntry } from "./entities";
 import { musicPlayers, parseShortcuts, pickActivePlayer, type MaPlayer, type MusicShortcuts } from "./music-assistant";
 import { useRetainedSync } from "./mqtt-sync";
 import { loadMusicPlayer, loadMusicShortcuts, saveMusicPlayer, saveMusicShortcuts } from "./storage";
@@ -26,8 +26,12 @@ export function useMusic(
   hass: HassObject | null,
   registry: EntityRegistryEntry[] | null,
   exposed: Set<string>,
+  devices: DeviceRegistryEntry[] | null,
 ): MusicState {
-  const players = useMemo(() => (registry ? musicPlayers(registry, exposed) : []), [registry, exposed]);
+  const players = useMemo(
+    () => (registry ? musicPlayers(registry, exposed, devices ?? []) : []),
+    [registry, exposed, devices],
+  );
   const [preferred, setPreferred] = useState<string | null>(() => loadMusicPlayer());
   /* Un choix fait dans le panneau l'emporte sur « celui qui joue » tant que Nido reste ouvert. */
   const [pinned, setPinned] = useState<string | null>(null);

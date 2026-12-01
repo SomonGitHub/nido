@@ -206,7 +206,7 @@ export function App({ hass, host }: AppProps) {
     () => entities.filter((e) => exposedIds.has(e.entity_id)),
     [entities, exposedIds],
   );
-  const music = useMusic(hass, registry, exposedIds);
+  const music = useMusic(hass, registry, exposedIds, devices);
   const [showMusic, setShowMusic] = useState(false);
   const areasRef = useRef(areas);
   areasRef.current = areas;
