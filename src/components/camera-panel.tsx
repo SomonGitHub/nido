@@ -4,6 +4,7 @@ import type { HassObject } from "../types";
 import { IconX } from "../icons";
 import { loadCameraLiveMap, saveCameraLiveMapping } from "../core/storage";
 import { useOverlay } from "../core/use-overlay";
+import { liveModes } from "../core/camera-live";
 
 interface CameraPanelProps {
   hass: HassObject;
@@ -28,12 +29,26 @@ function resolveUrl(hass: HassObject, path: string): string {
   return base.replace(/\/$/, "") + path;
 }
 
-function buildMjpegUrl(hass: HassObject, entityId: string): string | null {
+function buildProxyUrl(hass: HassObject, entityId: string, kind: "camera_proxy" | "camera_proxy_stream"): string | null {
   const token = hass.states[entityId]?.attributes?.access_token as string | undefined;
   if (!token) return null;
   const base = (hass as { hassUrl?: (p?: string) => string }).hassUrl?.("") ?? "";
-  return `${base.replace(/\/$/, "")}/api/camera_proxy_stream/${entityId}?token=${token}`;
+  return `${base.replace(/\/$/, "")}/api/${kind}/${entityId}?token=${token}`;
 }
+
+async function fetchStreamTypes(hass: HassObject, entityId: string): Promise<string[] | null> {
+  try {
+    const res = await hass.callWS<{ frontend_stream_types?: string[] }>({
+      type: "camera/capabilities",
+      entity_id: entityId,
+    });
+    return Array.isArray(res?.frontend_stream_types) ? res.frontend_stream_types : null;
+  } catch {
+    return null;
+  }
+}
+
+const SNAPSHOT_MS = 1000;
 
 interface WebRTCSession {
   pc: RTCPeerConnection;
@@ -68,6 +83,20 @@ async function startWebRTC(
   }
 
   const pc = new RTCPeerConnection(config);
+  try {
+    return await negotiate(hass, entityId, video, pc);
+  } catch (err) {
+    pc.close();
+    throw err;
+  }
+}
+
+async function negotiate(
+  hass: HassObject,
+  entityId: string,
+  video: HTMLVideoElement,
+  pc: RTCPeerConnection,
+): Promise<WebRTCSession> {
   pc.addTransceiver("audio", { direction: "recvonly" });
   pc.addTransceiver("video", { direction: "recvonly" });
   pc.ontrack = (event) => {
@@ -126,22 +155,26 @@ async function startWebRTC(
     },
   );
 
-  await new Promise<void>((resolve, reject) => {
-    const start = Date.now();
-    const id = setInterval(() => {
-      if (answered) {
-        clearInterval(id);
-        resolve();
-      } else if (firstError) {
-        clearInterval(id);
-        reject(firstError);
-      } else if (Date.now() - start > 10_000) {
-        clearInterval(id);
-        reject(new Error("Timeout WebRTC: aucune réponse SDP"));
-      }
-    }, 100);
-  });
-
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const start = Date.now();
+      const id = setInterval(() => {
+        if (answered) {
+          clearInterval(id);
+          resolve();
+        } else if (firstError) {
+          clearInterval(id);
+          reject(firstError);
+        } else if (Date.now() - start > 10_000) {
+          clearInterval(id);
+          reject(new Error("Timeout WebRTC: aucune réponse SDP"));
+        }
+      }, 100);
+    });
+  } catch (err) {
+    unsub();
+    throw err;
+  }
   return { pc, unsubscribe: unsub };
 }
 
@@ -182,6 +215,8 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
   const [needsPicker, setNeedsPicker] = useState(false);
   const [pickerSelection, setPickerSelection] = useState<string>("");
   const [mjpegUrl, setMjpegUrl] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState(false);
+  const [snapTick, setSnapTick] = useState(0);
 
   const cameraOptions = useMemo(() => {
     return Object.keys(hass.states)
@@ -225,11 +260,19 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
     setLoading(true);
     setNeedsPicker(false);
     setMjpegUrl(null);
+    setSnapshot(false);
 
     function tryMjpeg(): boolean {
-      const url = buildMjpegUrl(hass, streamEntity!);
+      const url = buildProxyUrl(hass, streamEntity!, "camera_proxy_stream");
       if (!url) return false;
       setMjpegUrl(url);
+      setLoading(false);
+      return true;
+    }
+
+    function trySnapshot(): boolean {
+      if (!buildProxyUrl(hass, streamEntity!, "camera_proxy")) return false;
+      setSnapshot(true);
       setLoading(false);
       return true;
     }
@@ -240,9 +283,7 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
         entity_id: streamEntity!,
       });
       if (cancelled || !video) return;
-      if (!res?.url) {
-        throw { code: "start_stream_failed", message: "no HLS URL returned" };
-      }
+      if (!res?.url) throw new Error("aucune URL HLS");
       const url = resolveUrl(hass, res.url);
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = url;
@@ -263,43 +304,38 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
 
     async function tryWebRtc(): Promise<void> {
       if (!video) throw new Error("video element missing");
-      rtc = await startWebRTC(hass, streamEntity!, video);
-      if (cancelled) return;
+      const session = await startWebRTC(hass, streamEntity!, video);
+      if (cancelled) {
+        session.unsubscribe();
+        session.pc.close();
+        return;
+      }
+      rtc = session;
       setLoading(false);
     }
 
     async function start() {
-      try {
-        await tryHls();
-      } catch (hlsErr) {
-        if (cancelled) return;
-        const code = (hlsErr as { code?: string })?.code;
-        console.warn("[Nido] HLS failed, trying WebRTC:", hlsErr);
-        if (code === "start_stream_failed") {
-          try {
-            await tryWebRtc();
-            return;
-          } catch (rtcErr) {
-            if (cancelled) return;
-            console.warn("[Nido] WebRTC failed, trying MJPEG:", rtcErr);
-            if (tryMjpeg()) return;
-            const err = rtcErr as { message?: string; code?: string };
-            const msg = err?.message || err?.code || String(rtcErr);
-            setError(`Live indisponible : ${msg}`);
-            setNeedsPicker(true);
-            setLoading(false);
-            return;
-          }
+      const types = await fetchStreamTypes(hass, streamEntity!);
+      if (cancelled) return;
+      const features = hass.states[streamEntity!]?.attributes?.supported_features as number | undefined;
+      let lastErr: unknown = null;
+      for (const mode of liveModes(types, features)) {
+        if (mode === "mjpeg" && tryMjpeg()) return;
+        if (mode === "snapshot" && trySnapshot()) return;
+        if (mode !== "hls" && mode !== "webrtc") continue;
+        try {
+          await (mode === "hls" ? tryHls() : tryWebRtc());
+          return;
+        } catch (err) {
+          if (cancelled) return;
+          console.warn(`[Nido] live ${mode} failed:`, err);
+          lastErr = err;
         }
-        console.warn("[Nido] HLS failed, trying MJPEG:", hlsErr);
-        if (tryMjpeg()) return;
-        const err = hlsErr as { message?: string; code?: string };
-        const msg = err?.message || err?.code || String(hlsErr);
-        console.error("[Nido] camera/stream failed:", hlsErr);
-        setError(`Live indisponible : ${msg}`);
-        setNeedsPicker(true);
-        setLoading(false);
       }
+      const err = lastErr as { message?: string; code?: string } | null;
+      setError(`Live indisponible : ${err?.message || err?.code || "caméra sans image"}`);
+      setNeedsPicker(true);
+      setLoading(false);
     }
     start();
 
@@ -319,6 +355,15 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hass != null, streamEntity]);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    const id = window.setInterval(() => setSnapTick((t) => t + 1), SNAPSHOT_MS);
+    return () => window.clearInterval(id);
+  }, [snapshot]);
+
+  const snapshotBase = snapshot && streamEntity ? buildProxyUrl(hass, streamEntity, "camera_proxy") : null;
+  const snapshotUrl = snapshotBase ? `${snapshotBase}&_=${snapTick}` : null;
 
   function handlePickerSubmit() {
     if (!pickerSelection) return;
@@ -349,27 +394,37 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
           </button>
         </div>
         <div class="nido-camera-panel__body">
-          {mjpegUrl ? (
+          {snapshotUrl ? (
+            <SnapshotImage
+              src={snapshotUrl}
+              alt={title}
+              onFail={() => {
+                setSnapshot(false);
+                setError("Live indisponible : la caméra ne renvoie pas d'image");
+                setNeedsPicker(true);
+              }}
+            />
+          ) : mjpegUrl ? (
             <img
               class="nido-camera-panel__video"
               src={mjpegUrl}
               alt={title}
               onError={() => {
+                console.warn("[Nido] MJPEG failed, falling back to snapshots");
                 setMjpegUrl(null);
-                setError("Live indisponible : flux MJPEG injoignable");
-                setNeedsPicker(true);
+                setSnapshot(true);
               }}
             />
-          ) : (
-            <video
-              ref={videoRef}
-              class="nido-camera-panel__video"
-              autoplay
-              playsInline
-              muted
-              controls
-            />
-          )}
+          ) : null}
+          <video
+            ref={videoRef}
+            class="nido-camera-panel__video"
+            style={snapshotUrl || mjpegUrl ? { display: "none" } : undefined}
+            autoplay
+            playsInline
+            muted
+            controls
+          />
           {loading && !error && (
             <div class="nido-camera-panel__overlay">Chargement du live…</div>
           )}
@@ -409,5 +464,31 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
         )}
       </div>
     </div>
+  );
+}
+
+function SnapshotImage({ src, alt, onFail }: { src: string; alt: string; onFail: () => void }) {
+  const [shown, setShown] = useState<string | null>(null);
+  const [failures, setFailures] = useState(0);
+  return (
+    <>
+      {shown && <img class="nido-camera-panel__video" src={shown} alt={alt} />}
+      <img
+        key={src}
+        src={src}
+        alt=""
+        aria-hidden="true"
+        style={{ display: "none" }}
+        onLoad={() => {
+          setShown(src);
+          setFailures(0);
+        }}
+        onError={() => {
+          const n = failures + 1;
+          setFailures(n);
+          if (!shown && n >= 3) onFail();
+        }}
+      />
+    </>
   );
 }
