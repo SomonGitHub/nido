@@ -78,6 +78,7 @@ nido-dashboard/                # = racine du repo HACS
       screensaver.ts           # écran de veille : délai par appareil, alertes, ligne de nuit, décalage anti-marquage
       screensaver-tour.ts      # veille Visite / Cartes / Maison : pièces à visiter, statuts, caméra, bulle
       use-idle.ts              # useIdle(minutes) : inactivité (pointer/clavier/molette sur document)
+      camera-live.ts           # liveModes : ordre des modes du live caméra (MJPEG seul si ni HLS ni WebRTC)
       css-compat.ts            # vieilles WebView (Chrome < 111) : color-mix() réécrit en rgba, oklch → rgb
       calendar-events.ts       # CalendarEvent + mise en forme des événements des calendriers HA
       measure-history.ts       # historique 24 h des mesures (recorder/statistics_during_period)
@@ -116,7 +117,8 @@ nido-dashboard/                # = racine du repo HACS
       calendar-panel.tsx       # agenda des calendriers exposés
       screensaver.tsx          # écran de veille plein écran (jour / nuit / alerte)
       screensaver-tour.tsx     # vues Visite (caméra), Cartes (pièce en grand), Maison (étage + cadre), PlanScene
-      camera-panel.tsx         # live caméra : HLS natif, hls.js, puis WebRTC, puis MJPEG
+      camera-panel.tsx         # live caméra : modes selon camera/capabilities (liveModes, core/camera-live.ts) :
+                               #   HLS, WebRTC, puis MJPEG, puis images rafraîchies chaque seconde
       alarm-code-dialog.tsx, thermostat-popover.tsx, measure-history-chart.tsx
     widgets/                   # 1 fichier par domaine HA (15 fichiers, scene + script partagent)
       light, cover, switch, binary-sensor, climate, lock, vacuum, sensor,
