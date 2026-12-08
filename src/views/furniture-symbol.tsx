@@ -204,6 +204,17 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
       </>
     );
   },
+  /* Cadre, plateau, portique et tête, bobine de filament au fond. */
+  printer_3d: (W, H) => (
+    <>
+      {R(0, 0, W, H, 3)}
+      {R(W * 0.14, H * 0.2, W * 0.6, H * 0.66, 2, "nido-fur__soft")}
+      {L(4, H * 0.48, W - 4, H * 0.48)}
+      <rect x={W * 0.36} y={H * 0.48 - 4} width={W * 0.14} height={8} rx={1.5} class="nido-fur__solid" />
+      <circle cx={W * 0.86} cy={H * 0.16} r={Math.min(W, H) * 0.09} />
+      <circle cx={W * 0.86} cy={H * 0.16} r={Math.min(W, H) * 0.03} class="nido-fur__solid" />
+    </>
+  ),
   sink: (W, H) => {
     const bw = Math.min(W * 0.42, 50);
     return (
@@ -274,6 +285,22 @@ const SYMBOLS: Record<FurnitureKind, Draw> = {
       {bars(3).map((i) => <circle cx={10 + i * 8} cy={H * 0.09} r={2.2} />)}
     </>
   ),
+  /* Tambour perforé : on le distingue du lave-linge posé à côté. */
+  dryer: (W, H) => {
+    const r = Math.min(W, H) * 0.32;
+    return (
+      <>
+        {R(0, 0, W, H, 4)}
+        <circle cx={W / 2} cy={H * 0.54} r={r} />
+        {bars(8).map((i) => {
+          const a = (i / 8) * Math.PI * 2;
+          return <circle cx={W / 2 + Math.cos(a) * r * 0.6} cy={H * 0.54 + Math.sin(a) * r * 0.6} r={1.6} class="nido-fur__solid" />;
+        })}
+        <circle cx={W * 0.8} cy={H * 0.14} r={3} />
+        {L(6, H * 0.14, W * 0.4, H * 0.14)}
+      </>
+    );
+  },
   bathtub: (W, H) => (
     <>
       {R(0, 0, W, H, 6)}

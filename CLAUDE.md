@@ -78,6 +78,7 @@ nido-dashboard/                # = racine du repo HACS
       screensaver.ts           # écran de veille : délai par appareil, alertes, ligne de nuit, décalage anti-marquage
       screensaver-tour.ts      # veille Visite / Cartes / Maison : pièces à visiter, statuts, caméra, bulle
       use-idle.ts              # useIdle(minutes) : inactivité (pointer/clavier/molette sur document)
+      camera-live.ts           # liveModes : ordre des modes du live caméra (MJPEG seul si ni HLS ni WebRTC)
       css-compat.ts            # vieilles WebView (Chrome < 111) : color-mix() réécrit en rgba, oklch → rgb
       calendar-events.ts       # CalendarEvent + mise en forme des événements des calendriers HA
       measure-history.ts       # historique 24 h des mesures (recorder/statistics_during_period)
@@ -116,7 +117,10 @@ nido-dashboard/                # = racine du repo HACS
       calendar-panel.tsx       # agenda des calendriers exposés
       screensaver.tsx          # écran de veille plein écran (jour / nuit / alerte)
       screensaver-tour.tsx     # vues Visite (caméra), Cartes (pièce en grand), Maison (étage + cadre), PlanScene
-      camera-panel.tsx         # live caméra : HLS natif, hls.js, puis WebRTC, puis MJPEG
+      camera-panel.tsx         # live caméra : modes selon camera/capabilities (liveModes, core/camera-live.ts) :
+                               #   HLS, WebRTC, puis MJPEG, puis images rafraîchies chaque seconde ; une image
+                               #   par seconde s'affiche tant que le MJPEG n'a pas donné sa 1re (8 s max, puis abandon :
+                               #   un flux muet ne déclenche ni load ni error)
       alarm-code-dialog.tsx, thermostat-popover.tsx, measure-history-chart.tsx
     widgets/                   # 1 fichier par domaine HA (15 fichiers, scene + script partagent)
       light, cover, switch, binary-sensor, climate, lock, vacuum, sensor,
@@ -241,9 +245,9 @@ sans choix, la tablette `touch` ouvre sur le plan). La vue compacte Echo Show a 
   Dans l'éditeur : liste « Poser un appareil », glisser par pas de 0,5 case, flèches, refus
   hors de la pièce.
 - **Meubles** (`furniture[area_id]: PlanFurniture[]`, optionnel dans `StoredFloor`) : dessin seul,
-  sans entité. 30 types (`FURNITURE`, groupés par `FURNITURE_GROUPS` : Chambre, Salon, Bureau,
-  Cuisine, Salle de bain, Entrée et divers — lits, chevet, armoire, commode, canapé, bibliothèque, télé, tables (rectangle, ovale, ronde), bureau et chaise,
-  évier, plaques, frigo, lave-linge, lave-vaisselle, colonne four, baignoire, douche, lavabo, WC, sèche-serviettes, radiateur en fonte, chaudière murale, meuble à
+  sans entité. 32 types (`FURNITURE`, groupés par `FURNITURE_GROUPS` : Chambre, Salon, Bureau,
+  Cuisine, Salle de bain, Entrée et divers — lits, chevet, armoire, commode, canapé, bibliothèque, télé, tables (rectangle, ovale, ronde), bureau et chaise, imprimante 3D,
+  évier, plaques, frigo, lave-linge, sèche-linge, lave-vaisselle, colonne four, baignoire, douche, lavabo, WC, sèche-serviettes, radiateur en fonte, chaudière murale, meuble à
   chaussures, plante), taille réelle en mètres ; la façade d'un meuble est son côté bas. Le plan n'a pas
   d'échelle : on suppose **une case = 50 cm** (`METERS_PER_CELL`), réduit à 70 % de la pièce si
   besoin. `dx`/`dy` = centre relatif au 1er rectangle (comme les appareils), `w`/`h` en cases avant
