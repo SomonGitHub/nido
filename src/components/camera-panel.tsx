@@ -49,6 +49,7 @@ async function fetchStreamTypes(hass: HassObject, entityId: string): Promise<str
 }
 
 const SNAPSHOT_MS = 1000;
+const MJPEG_FIRST_FRAME_MS = 8000;
 
 interface WebRTCSession {
   pc: RTCPeerConnection;
@@ -216,6 +217,7 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
   const [pickerSelection, setPickerSelection] = useState<string>("");
   const [mjpegUrl, setMjpegUrl] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState(false);
+  const [mjpegReady, setMjpegReady] = useState(false);
   const [snapTick, setSnapTick] = useState(0);
 
   const cameraOptions = useMemo(() => {
@@ -261,6 +263,7 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
     setNeedsPicker(false);
     setMjpegUrl(null);
     setSnapshot(false);
+    setMjpegReady(false);
 
     function tryMjpeg(): boolean {
       const url = buildProxyUrl(hass, streamEntity!, "camera_proxy_stream");
@@ -357,12 +360,24 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
   }, [hass != null, streamEntity]);
 
   useEffect(() => {
-    if (!snapshot) return;
+    if (!mjpegUrl || mjpegReady) return;
+    const id = window.setTimeout(() => {
+      console.warn("[Nido] MJPEG sent no frame, falling back to snapshots");
+      setMjpegUrl(null);
+      setSnapshot(true);
+    }, MJPEG_FIRST_FRAME_MS);
+    return () => window.clearTimeout(id);
+  }, [mjpegUrl, mjpegReady]);
+
+  const polling = snapshot || (mjpegUrl != null && !mjpegReady);
+
+  useEffect(() => {
+    if (!polling) return;
     const id = window.setInterval(() => setSnapTick((t) => t + 1), SNAPSHOT_MS);
     return () => window.clearInterval(id);
-  }, [snapshot]);
+  }, [polling]);
 
-  const snapshotBase = snapshot && streamEntity ? buildProxyUrl(hass, streamEntity, "camera_proxy") : null;
+  const snapshotBase = polling && streamEntity ? buildProxyUrl(hass, streamEntity, "camera_proxy") : null;
   const snapshotUrl = snapshotBase ? `${snapshotBase}&_=${snapTick}` : null;
 
   function handlePickerSubmit() {
@@ -394,32 +409,36 @@ export function CameraPanel({ hass, entityId, title, onClose }: CameraPanelProps
           </button>
         </div>
         <div class="nido-camera-panel__body">
-          {snapshotUrl ? (
+          {snapshotUrl && (
             <SnapshotImage
               src={snapshotUrl}
               alt={title}
               onFail={() => {
+                if (!snapshot) return;
                 setSnapshot(false);
                 setError("Live indisponible : la caméra ne renvoie pas d'image");
                 setNeedsPicker(true);
               }}
             />
-          ) : mjpegUrl ? (
+          )}
+          {mjpegUrl && (
             <img
               class="nido-camera-panel__video"
               src={mjpegUrl}
               alt={title}
+              style={mjpegReady ? undefined : { position: "absolute", inset: 0, opacity: 0 }}
+              onLoad={() => setMjpegReady(true)}
               onError={() => {
                 console.warn("[Nido] MJPEG failed, falling back to snapshots");
                 setMjpegUrl(null);
                 setSnapshot(true);
               }}
             />
-          ) : null}
+          )}
           <video
             ref={videoRef}
             class="nido-camera-panel__video"
-            style={snapshotUrl || mjpegUrl ? { display: "none" } : undefined}
+            style={snapshot || mjpegUrl ? { display: "none" } : undefined}
             autoplay
             playsInline
             muted

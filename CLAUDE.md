@@ -118,7 +118,9 @@ nido-dashboard/                # = racine du repo HACS
       screensaver.tsx          # écran de veille plein écran (jour / nuit / alerte)
       screensaver-tour.tsx     # vues Visite (caméra), Cartes (pièce en grand), Maison (étage + cadre), PlanScene
       camera-panel.tsx         # live caméra : modes selon camera/capabilities (liveModes, core/camera-live.ts) :
-                               #   HLS, WebRTC, puis MJPEG, puis images rafraîchies chaque seconde
+                               #   HLS, WebRTC, puis MJPEG, puis images rafraîchies chaque seconde ; une image
+                               #   par seconde s'affiche tant que le MJPEG n'a pas donné sa 1re (8 s max, puis abandon :
+                               #   un flux muet ne déclenche ni load ni error)
       alarm-code-dialog.tsx, thermostat-popover.tsx, measure-history-chart.tsx
     widgets/                   # 1 fichier par domaine HA (15 fichiers, scene + script partagent)
       light, cover, switch, binary-sensor, climate, lock, vacuum, sensor,
