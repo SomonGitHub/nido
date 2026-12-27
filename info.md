@@ -18,17 +18,9 @@ Tout est local : aucune donnée ne sort de votre Home Assistant. La configuratio
 
 ## Configuration minimale
 
-Après installation via HACS, ajoutez dans `configuration.yaml` :
+Après installation via HACS (Home Assistant 2026.5 ou plus récent) :
 
-```yaml
-panel_custom:
-  - name: nido-panel
-    sidebar_title: Nido
-    sidebar_icon: mdi:home-heart
-    url_path: nido
-    module_url: /hacsfiles/nido/nido.js
-    embed_iframe: false
-    require_admin: false
-```
+1. Rechargez la page du navigateur
+2. **Paramètres → Tableaux de bord → Ajouter un tableau de bord → Nido**
 
-Redémarrez Home Assistant. Une nouvelle entrée « Nido » apparaît dans la barre latérale.
+Une nouvelle entrée « Nido » apparaît dans la barre latérale. Sur une version plus ancienne, utilisez `panel_custom` : voir le README.

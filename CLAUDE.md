@@ -1,6 +1,6 @@
 # Nido — Home Assistant Custom Panel
 
-Dashboard familial pour Home Assistant, distribué comme **Custom Panel** via HACS (custom repository, catégorie Lovelace/Plugin). Bundle JS unique injecté dans HA via `panel_custom`.
+Dashboard familial pour Home Assistant, distribué comme **Custom Panel** via HACS (custom repository, catégorie Lovelace/Plugin). Bundle JS unique chargé par HA comme tableau de bord (stratégie, HA ≥ 2026.5) ou via `panel_custom`.
 
 Repo public : https://github.com/SomonGitHub/nido
 
@@ -36,6 +36,7 @@ nido-dashboard/                # = racine du repo HACS
   index.html                   # dev only, mock hass complet pour tous les domaines
   src/
     nido-panel.ts              # Custom Element <nido-panel>, Shadow DOM, applique theme + render Preact
+    nido-dashboard.ts          # installation sans YAML : stratégie `custom:nido` + carte <nido-card> (cf. Déploiement)
     app.tsx                    # racine : fetch registries, gère view (dashboard/room/energy),
                                #   onboarding overlay, état exposed/favorites/excludedUsers
     types.ts                   # HassObject, HassEntity, PanelInfo
@@ -540,8 +541,17 @@ console au chargement et en info-bulle du logo.
 
 **Via HACS (custom repository)** :
 - HACS → ⋮ → Dépôts personnalisés → `https://github.com/SomonGitHub/nido` type Lovelace → installer
-- `panel_custom` dans `configuration.yaml` (cf. README.md), `module_url: /hacsfiles/nido/nido.js`
-- Restart HA
+- Recharger la page, puis Paramètres → Tableaux de bord → Ajouter → Nido (HA ≥ 2026.5)
+- Sinon `panel_custom` dans `configuration.yaml` (cf. README.md), `module_url: /hacsfiles/nido/nido.js`, puis restart HA
+
+**Tableau de bord** (`nido-dashboard.ts`) : `window.customStrategies` propose Nido dans la fenêtre d'ajout ;
+la stratégie rend une vue `panel` avec la seule carte `nido-card`, qui contient `<nido-panel>`.
+- La barre du haut de HA (`hui-root .header`) est **masquée** tant que la carte est affichée, puis rendue.
+  Ne pas la recouvrir avec un `z-index` sur la carte : la veille et les panneaux resteraient sous la
+  barre latérale. En mode édition (`preview`), ou si la barre est introuvable, la carte reste dessous.
+- `nido.js` peut être chargé deux fois (ressource HACS + `panel_custom`) : tout enregistrement est gardé.
+- HA impose un interligne de 1,6 dans ses tableaux de bord : la carte le remet à `normal`.
+- Aucun parent n'a de hauteur fixe : une vue plein écran se cale sur `100vh`, pas `100%`.
 
 **Sortir une nouvelle release** :
 ```bash

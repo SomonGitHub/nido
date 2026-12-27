@@ -16,21 +16,31 @@ Nido est un **custom panel** pour Home Assistant qui transforme vos entités HA 
 2. Ajoutez l'URL : `https://github.com/SomonGitHub/nido`
 3. Type : **Lovelace** (ou **Frontend / Plugin** selon votre version HACS)
 4. Cliquez **Ajouter**, puis cherchez « Nido » dans HACS et **Téléchargez**
-5. Ajoutez ceci à votre `configuration.yaml` :
+5. Rechargez la page du navigateur
+6. **Paramètres → Tableaux de bord → Ajouter un tableau de bord**, puis choisissez **Nido** sous « Tableaux de bord communautaires »
+7. Donnez-lui un titre (« Nido ») et une icône (`mdi:home-heart`), puis **Créer**
+8. Cliquez sur **Nido** dans la barre latérale → l'onboarding démarre
 
-   ```yaml
-   panel_custom:
-     - name: nido-panel
-       sidebar_title: Nido
-       sidebar_icon: mdi:home-heart
-       url_path: nido
-       module_url: /hacsfiles/nido/nido.js
-       embed_iframe: false
-       require_admin: false
-   ```
+Pas de YAML, pas de redémarrage. Il faut **Home Assistant 2026.5** ou plus récent.
 
-6. Redémarrez Home Assistant
-7. Cliquez sur **Nido** dans la barre latérale → l'onboarding démarre
+> Nido n'apparaît pas dans la liste ? Vérifiez que `/hacsfiles/nido/nido.js` figure dans **Paramètres → Tableaux de bord → ⋮ → Ressources** (type « Module JavaScript »). HACS l'ajoute seul, sauf si vos ressources sont gérées en YAML. Rechargez ensuite la page.
+
+### Autre méthode : `configuration.yaml`
+
+Pour les versions plus anciennes de Home Assistant. Remplacez les étapes 5 à 7 par ce bloc, puis redémarrez Home Assistant :
+
+```yaml
+panel_custom:
+  - name: nido-panel
+    sidebar_title: Nido
+    sidebar_icon: mdi:home-heart
+    url_path: nido
+    module_url: /hacsfiles/nido/nido.js
+    embed_iframe: false
+    require_admin: false
+```
+
+Déjà installé ainsi ? Rien à changer. Pour passer au tableau de bord, créez-le, puis retirez ce bloc et redémarrez : vos réglages sont conservés.
 
 ## Fonctionnalités
 

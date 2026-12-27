@@ -1,5 +1,6 @@
 import { render, h } from "preact";
 import { App } from "./app";
+import { defineDashboard } from "./nido-dashboard";
 import type { HassObject, PanelInfo } from "./types";
 import { loadTheme } from "./core/storage";
 import tokens from "./tokens.css?inline";
@@ -92,6 +93,7 @@ class NidoPanel extends HTMLElement {
 if (!customElements.get("nido-panel")) {
   customElements.define("nido-panel", NidoPanel);
 }
+defineDashboard();
 
 console.info(
   `%c NIDO %c v${__NIDO_VERSION__} `,
